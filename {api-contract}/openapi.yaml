@@ -1,0 +1,51 @@
+openapi: 3.1.0
+info:
+  title: Stablecoin Wallet API
+  version: 1.0.0
+  summary: Read API contract for a non-custodial stablecoin wallet.
+  description: |
+    Contract-first API for the initial Android wallet experience.
+
+    The API provides application data such as the authenticated user profile,
+    wallet addresses, supported networks and assets, portfolio snapshots, and
+    indexed transaction activity. It does not custody funds, hold private keys,
+    sign transactions, or submit blockchain transactions on behalf of users.
+  contact:
+    name: API Engineering
+    email: yeswaadams73@gmail.com
+servers:
+  - url: http://localhost:4010
+    description: Local Prism mock server
+  - url: https://api.example.com
+    description: Production API (placeholder)
+tags:
+  - name: Health
+    description: Service health and readiness.
+  - name: User
+    description: Authenticated user profile.
+  - name: Wallets
+    description: Non-custodial wallet addresses linked to the user.
+  - name: Networks
+    description: Supported blockchain network configuration.
+  - name: Assets
+    description: Supported stablecoin assets and token metadata.
+  - name: Portfolio
+    description: Read-only wallet balance and valuation snapshots.
+  - name: Transactions
+    description: Indexed on-chain transaction activity.
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check API health
+      security: []
+      responses:
+        '200':
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
