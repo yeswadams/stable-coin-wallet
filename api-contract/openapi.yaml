@@ -1,0 +1,1281 @@
+openapi: 3.0.3
+info:
+  title: Stablecoin Wallet API
+  version: 1.1.0
+  description: |
+    Contract-first API for the initial release of a non-custodial stablecoin
+    wallet application.
+
+    The API exposes authenticated user information, public wallet addresses,
+    supported networks and assets, indexed portfolio snapshots, and indexed
+    on-chain transaction activity.
+
+    This API does not custody digital assets, store private keys or recovery
+    phrases, sign transactions, or submit blockchain transactions on behalf
+    of users. The user's wallet and the relevant blockchain network remain
+    responsible for transaction authorization and execution.
+  contact:
+    name: API Engineering
+    email: api@example.com
+servers:
+  - url: http://localhost:4010
+    description: Local Stoplight Prism mock server
+  - url: https://api.example.com
+    description: Production API placeholder
+tags:
+  - name: Health
+    description: Service health information.
+  - name: User
+    description: Information about the authenticated application user.
+  - name: Wallets
+    description: Public wallet addresses linked to the authenticated user.
+  - name: Networks
+    description: Blockchain networks supported by the application.
+  - name: Assets
+    description: Digital assets supported by the application.
+  - name: Portfolio
+    description: Indexed token balances and portfolio valuation.
+  - name: Transactions
+    description: Indexed on-chain transaction activity.
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check API health
+      description: |
+        Returns the current health status of the API service. This endpoint
+        does not require authentication and is intended for local development,
+        uptime monitoring, and deployment health checks.
+      security: []
+      responses:
+        '200':
+          description: The API service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: healthy
+                timestamp: '2026-12-20T07:30:00Z'
+                version: '1.1.0'
+
+  /api/v1/me:
+    get:
+      tags: [User]
+      operationId: getCurrentUser
+      summary: Get the authenticated user
+      description: |
+        Returns the profile associated with the bearer access token. Only
+        information belonging to the authenticated user is returned.
+      responses:
+        '200':
+          description: The authenticated user's profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: usr_01JEXAMPLE8A4K2
+                displayName: Alex Mwangi
+                email: alex@example.com
+                phoneNumber: '+254700000000'
+                countryCode: KE
+                createdAt: '2026-11-01T10:15:30Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/wallets:
+    get:
+      tags: [Wallets]
+      operationId: listWallets
+      summary: List the user's wallets
+      description: |
+        Returns the public wallet addresses linked to the authenticated
+        application user. Private keys, recovery phrases, and signing material
+        are never returned by this endpoint.
+      parameters:
+        - name: networkId
+          in: query
+          required: false
+          description: |
+            Optional application identifier of the blockchain network used
+            to filter the wallet list. For example, use `base` for Base.
+          example: base
+          schema:
+            type: string
+            example: base
+      responses:
+        '200':
+          description: The wallets linked to the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletListResponse'
+              example:
+                items:
+                  - id: wal_01JEXAMPLE8A4K2
+                    label: Main wallet
+                    address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+                    networkId: base
+                    networkName: Base
+                    isDefault: true
+                    createdAt: '2026-11-01T10:20:00Z'
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/wallets/{walletId}:
+    get:
+      tags: [Wallets]
+      operationId: getWallet
+      summary: Get a wallet
+      description: |
+        Returns details for one wallet linked to the authenticated user.
+        The API returns only the public address and wallet metadata. It never
+        returns private keys, recovery phrases, or other signing secrets.
+      parameters:
+        - $ref: '#/components/parameters/WalletId'
+      responses:
+        '200':
+          description: The requested wallet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+              example:
+                id: wal_01JEXAMPLE8A4K2
+                label: Main wallet
+                address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+                networkId: base
+                networkName: Base
+                isDefault: true
+                createdAt: '2026-11-01T10:20:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/networks:
+    get:
+      tags: [Networks]
+      operationId: listNetworks
+      summary: List supported blockchain networks
+      description: |
+        Returns the blockchain networks currently configured for the
+        application. Clients must use the returned chain ID and network
+        identifier when displaying assets or preparing wallet transactions.
+      responses:
+        '200':
+          description: The supported blockchain networks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetworkListResponse'
+              example:
+                items:
+                  - id: base
+                    name: Base
+                    chainId: 8453
+                    networkType: evm
+                    nativeCurrency:
+                      name: Ether
+                      symbol: ETH
+                      decimals: 18
+                    rpcUrl: 'https://mainnet.base.org'
+                    explorerUrl: 'https://basescan.org'
+                    isTestnet: false
+                    isEnabled: true
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/assets:
+    get:
+      tags: [Assets]
+      operationId: listAssets
+      summary: List supported digital assets
+      description: |
+        Returns digital assets configured for the application. An asset is
+        identified by its network, chain ID, and token contract address where
+        applicable. Clients must not identify an asset by symbol alone.
+      parameters:
+        - name: networkId
+          in: query
+          required: false
+          description: |
+            Filter assets by the application identifier of a blockchain
+            network, such as `base`.
+          example: base
+          schema:
+            type: string
+            example: base
+        - name: enabledOnly
+          in: query
+          required: false
+          description: |
+            When true, return only assets currently enabled for use in the
+            application. Defaults to true.
+          example: true
+          schema:
+            type: boolean
+            default: true
+            example: true
+      responses:
+        '200':
+          description: The supported digital assets matching the filters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetListResponse'
+              example:
+                items:
+                  - id: asset_base_usdc
+                    networkId: base
+                    chainId: 8453
+                    name: USD Coin
+                    symbol: USDC
+                    tokenType: erc20
+                    contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+                    decimals: 6
+                    isNative: false
+                    isStablecoin: true
+                    isEnabled: true
+                    logoUrl: 'https://assets.example.com/tokens/usdc.svg'
+                total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/portfolio:
+    get:
+      tags: [Portfolio]
+      operationId: getPortfolio
+      summary: Get a wallet portfolio
+      description: |
+        Returns an indexed balance snapshot for a wallet. Monetary quantities
+        are represented as decimal strings and raw integer token units to
+        preserve precision.
+
+        Portfolio data is an indexed view and may lag behind the latest
+        blockchain state. The blockchain is the source of truth for token
+        ownership and balances. The response includes a synchronization
+        timestamp so the client can communicate data freshness.
+      parameters:
+        - name: walletId
+          in: query
+          required: true
+          description: Application identifier of the wallet to retrieve.
+          example: wal_01JEXAMPLE8A4K2
+          schema:
+            type: string
+            minLength: 1
+            example: wal_01JEXAMPLE8A4K2
+        - name: networkId
+          in: query
+          required: false
+          description: |
+            Optional network identifier used to limit the portfolio to one
+            blockchain network. For example, use `base`.
+          example: base
+          schema:
+            type: string
+            example: base
+      responses:
+        '200':
+          description: The indexed portfolio snapshot for the requested wallet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+              example:
+                walletId: wal_01JEXAMPLE8A4K2
+                address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+                networkId: base
+                totalValueUsd: '125.500000'
+                assets:
+                  - assetId: asset_base_usdc
+                    symbol: USDC
+                    name: USD Coin
+                    contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+                    decimals: 6
+                    balance: '125.500000'
+                    balanceRaw: '125500000'
+                    priceUsd: '1.000000'
+                    valueUsd: '125.500000'
+                    lastSyncedAt: '2026-12-20T07:25:00Z'
+                lastSyncedAt: '2026-12-20T07:25:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/transactions:
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      summary: List wallet transactions
+      description: |
+        Returns paginated on-chain transactions indexed for the requested
+        wallet. Results can be filtered by network, asset, transaction type,
+        and indexing status.
+
+        A `confirmed` status means the indexer has observed the transaction
+        with the configured confirmation policy. It is not an unconditional
+        guarantee of finality. Clients should display the transaction hash
+        and use the network explorer URL when the user requests more detail.
+      parameters:
+        - name: walletId
+          in: query
+          required: true
+          description: Application identifier of the wallet whose activity is requested.
+          example: wal_01JEXAMPLE8A4K2
+          schema:
+            type: string
+            minLength: 1
+            example: wal_01JEXAMPLE8A4K2
+        - name: networkId
+          in: query
+          required: false
+          description: Filter transactions by network identifier, such as `base`.
+          example: base
+          schema:
+            type: string
+            example: base
+        - name: assetId
+          in: query
+          required: false
+          description: Filter transactions by the application identifier of a digital asset.
+          example: asset_base_usdc
+          schema:
+            type: string
+            example: asset_base_usdc
+        - name: type
+          in: query
+          required: false
+          description: Filter transactions by their activity type.
+          example: receive
+          schema:
+            $ref: '#/components/schemas/TransactionType'
+        - name: status
+          in: query
+          required: false
+          description: Filter transactions by their current indexed status.
+          example: confirmed
+          schema:
+            $ref: '#/components/schemas/TransactionStatus'
+        - name: cursor
+          in: query
+          required: false
+          description: |
+            Opaque pagination cursor returned in `page.nextCursor` by the
+            previous response. Omit it when requesting the first page.
+          example: eyJvZmZzZXQiOjIwfQ==
+          schema:
+            type: string
+            example: eyJvZmZzZXQiOjIwfQ==
+        - name: limit
+          in: query
+          required: false
+          description: |
+            Maximum number of transactions to return. The default is 20 and
+            the maximum is 100.
+          example: 20
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+      responses:
+        '200':
+          description: A page of indexed wallet transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+              example:
+                items:
+                  - id: txn_01JEXAMPLE8A4K2
+                    walletId: wal_01JEXAMPLE8A4K2
+                    networkId: base
+                    assetId: asset_base_usdc
+                    type: receive
+                    status: confirmed
+                    amount: '25.000000'
+                    amountRaw: '25000000'
+                    assetSymbol: USDC
+                    fromAddress: '0x1111111111111111111111111111111111111111'
+                    toAddress: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+                    transactionHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                    blockNumber: 25000000
+                    confirmations: 120
+                    occurredAt: '2026-12-20T06:30:00Z'
+                    explorerUrl: 'https://basescan.org/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                    failureReason: null
+                page:
+                  nextCursor: null
+                  hasMore: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/transactions/{transactionId}:
+    get:
+      tags: [Transactions]
+      operationId: getTransaction
+      summary: Get a transaction
+      description: |
+        Returns the indexed details of a transaction associated with a wallet
+        belonging to the authenticated user. The transaction hash can be used
+        to open the transaction in the relevant blockchain explorer.
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          description: Application identifier of the indexed transaction.
+          example: txn_01JEXAMPLE8A4K2
+          schema:
+            type: string
+            minLength: 1
+            example: txn_01JEXAMPLE8A4K2
+      responses:
+        '200':
+          description: The requested indexed transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+              example:
+                id: txn_01JEXAMPLE8A4K2
+                walletId: wal_01JEXAMPLE8A4K2
+                networkId: base
+                assetId: asset_base_usdc
+                type: receive
+                status: confirmed
+                amount: '25.000000'
+                amountRaw: '25000000'
+                assetSymbol: USDC
+                fromAddress: '0x1111111111111111111111111111111111111111'
+                toAddress: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+                transactionHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                blockNumber: 25000000
+                confirmations: 120
+                occurredAt: '2026-12-20T06:30:00Z'
+                explorerUrl: 'https://basescan.org/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                failureReason: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token issued by the application's authentication service.
+        Send it in the HTTP Authorization header using the Bearer scheme.
+
+  parameters:
+    WalletId:
+      name: walletId
+      in: path
+      required: true
+      description: Application identifier of a wallet linked to the authenticated user.
+      example: wal_01JEXAMPLE8A4K2
+      schema:
+        type: string
+        minLength: 1
+        example: wal_01JEXAMPLE8A4K2
+
+  responses:
+    BadRequest:
+      description: The request is invalid or contains unsupported parameter values.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: One or more request fields are invalid.
+              requestId: req_01JEXAMPLE
+              details:
+                - field: walletId
+                  issue: A valid wallet identifier is required.
+    Unauthorized:
+      description: The request does not contain a valid access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Authentication is required.
+              requestId: req_01JEXAMPLE
+              details: []
+    NotFound:
+      description: The requested resource does not exist or is not accessible to the user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: The requested resource was not found.
+              requestId: req_01JEXAMPLE
+              details: []
+    InternalServerError:
+      description: The server encountered an unexpected condition.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: INTERNAL_SERVER_ERROR
+              message: An unexpected error occurred.
+              requestId: req_01JEXAMPLE
+              details: []
+
+  schemas:
+    HealthResponse:
+      type: object
+      description: Health status and version information for the API service.
+      example:
+        status: healthy
+        timestamp: '2026-12-20T07:30:00Z'
+        version: '1.1.0'
+      required: [status, timestamp, version]
+      properties:
+        status:
+          type: string
+          description: Current health state of the API service.
+          enum: [healthy]
+          example: healthy
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC time at which the health response was generated.
+          example: '2026-12-20T07:30:00Z'
+        version:
+          type: string
+          description: Deployed API version.
+          example: '1.1.0'
+
+    User:
+      type: object
+      description: Profile information for the authenticated application user.
+      example:
+        id: usr_01JEXAMPLE8A4K2
+        displayName: Alex Mwangi
+        email: alex@example.com
+        phoneNumber: '+254700000000'
+        countryCode: KE
+        createdAt: '2026-11-01T10:15:30Z'
+      required: [id, displayName, countryCode, createdAt]
+      properties:
+        id:
+          type: string
+          description: Unique application identifier for the user.
+          example: usr_01JEXAMPLE8A4K2
+        displayName:
+          type: string
+          description: Display name selected by the user.
+          minLength: 1
+          maxLength: 100
+          example: Alex Mwangi
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: User email address, when one has been provided and verified.
+          example: alex@example.com
+        phoneNumber:
+          type: string
+          nullable: true
+          description: Phone number in E.164 format, when one has been provided.
+          example: '+254700000000'
+        countryCode:
+          type: string
+          description: ISO 3166-1 alpha-2 country code associated with the user.
+          pattern: '^[A-Z]{2}$'
+          example: KE
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the user account was created.
+          example: '2026-11-01T10:15:30Z'
+
+    Wallet:
+      type: object
+      description: Public wallet address and application metadata for one blockchain network.
+      example:
+        id: wal_01JEXAMPLE8A4K2
+        label: Main wallet
+        address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        networkId: base
+        networkName: Base
+        isDefault: true
+        createdAt: '2026-11-01T10:20:00Z'
+      required: [id, label, address, networkId, networkName, isDefault, createdAt]
+      properties:
+        id:
+          type: string
+          description: Unique application identifier for the linked wallet.
+          example: wal_01JEXAMPLE8A4K2
+        label:
+          type: string
+          description: User-facing name for the wallet.
+          maxLength: 60
+          example: Main wallet
+        address:
+          type: string
+          description: Public EVM wallet address. This is not a private key.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        networkId:
+          type: string
+          description: Application identifier of the blockchain network.
+          example: base
+        networkName:
+          type: string
+          description: Human-readable name of the blockchain network.
+          example: Base
+        isDefault:
+          type: boolean
+          description: Indicates whether this is the user's default wallet.
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the wallet was linked to the user.
+          example: '2026-11-01T10:20:00Z'
+
+    WalletListResponse:
+      type: object
+      description: Collection of wallets linked to the authenticated user.
+      example:
+        items:
+          - id: wal_01JEXAMPLE8A4K2
+            label: Main wallet
+            address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+            networkId: base
+            networkName: Base
+            isDefault: true
+            createdAt: '2026-11-01T10:20:00Z'
+        total: 1
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          description: Wallet records visible to the authenticated user.
+          items:
+            $ref: '#/components/schemas/Wallet'
+        total:
+          type: integer
+          description: Total number of wallet records returned by this response.
+          minimum: 0
+          example: 1
+
+    NativeCurrency:
+      type: object
+      description: Native gas currency configuration for a blockchain network.
+      example:
+        name: Ether
+        symbol: ETH
+        decimals: 18
+      required: [name, symbol, decimals]
+      properties:
+        name:
+          type: string
+          description: Full name of the network's native currency.
+          example: Ether
+        symbol:
+          type: string
+          description: Ticker symbol of the network's native currency.
+          example: ETH
+        decimals:
+          type: integer
+          description: Number of decimal places used by the native currency.
+          minimum: 0
+          maximum: 36
+          example: 18
+
+    Network:
+      type: object
+      description: Blockchain network configuration supported by the wallet.
+      example:
+        id: base
+        name: Base
+        chainId: 8453
+        networkType: evm
+        nativeCurrency:
+          name: Ether
+          symbol: ETH
+          decimals: 18
+        rpcUrl: 'https://mainnet.base.org'
+        explorerUrl: 'https://basescan.org'
+        isTestnet: false
+        isEnabled: true
+      required: [id, name, chainId, networkType, nativeCurrency, explorerUrl, isTestnet, isEnabled]
+      properties:
+        id:
+          type: string
+          description: Stable application identifier for the network.
+          example: base
+        name:
+          type: string
+          description: Human-readable network name.
+          example: Base
+        chainId:
+          type: integer
+          description: EVM chain ID used to identify the network.
+          minimum: 1
+          example: 8453
+        networkType:
+          type: string
+          description: Blockchain protocol family supported by this network.
+          enum: [evm]
+          example: evm
+        nativeCurrency:
+          allOf:
+            - $ref: '#/components/schemas/NativeCurrency'
+          description: Native currency used to pay network transaction fees.
+        rpcUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Public RPC endpoint for development or read-only network access.
+          example: 'https://mainnet.base.org'
+        explorerUrl:
+          type: string
+          format: uri
+          description: Base URL of the network's block explorer.
+          example: 'https://basescan.org'
+        isTestnet:
+          type: boolean
+          description: Indicates whether this network is a test network.
+          example: false
+        isEnabled:
+          type: boolean
+          description: Indicates whether the application currently supports this network.
+          example: true
+
+    NetworkListResponse:
+      type: object
+      description: Collection of blockchain networks configured for the application.
+      example:
+        items:
+          - id: base
+            name: Base
+            chainId: 8453
+            networkType: evm
+            nativeCurrency:
+              name: Ether
+              symbol: ETH
+              decimals: 18
+            rpcUrl: 'https://mainnet.base.org'
+            explorerUrl: 'https://basescan.org'
+            isTestnet: false
+            isEnabled: true
+        total: 1
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          description: Supported blockchain network records.
+          items:
+            $ref: '#/components/schemas/Network'
+        total:
+          type: integer
+          description: Number of network records returned.
+          minimum: 0
+          example: 1
+
+    Asset:
+      type: object
+      description: Digital asset configuration on a specific blockchain network.
+      example:
+        id: asset_base_usdc
+        networkId: base
+        chainId: 8453
+        name: USD Coin
+        symbol: USDC
+        tokenType: erc20
+        contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+        decimals: 6
+        isNative: false
+        isStablecoin: true
+        isEnabled: true
+        logoUrl: 'https://assets.example.com/tokens/usdc.svg'
+      required: [id, networkId, chainId, name, symbol, tokenType, decimals, isNative, isStablecoin, isEnabled]
+      properties:
+        id:
+          type: string
+          description: Unique application identifier for this network-specific asset.
+          example: asset_base_usdc
+        networkId:
+          type: string
+          description: Application identifier of the network on which the asset exists.
+          example: base
+        chainId:
+          type: integer
+          description: Chain ID on which this asset is deployed.
+          minimum: 1
+          example: 8453
+        name:
+          type: string
+          description: Full name of the digital asset.
+          example: USD Coin
+        symbol:
+          type: string
+          description: Asset ticker symbol. This must not be used as the asset's unique identifier.
+          minLength: 1
+          maxLength: 20
+          example: USDC
+        tokenType:
+          type: string
+          description: Token implementation type on the specified network.
+          enum: [native, erc20]
+          example: erc20
+        contractAddress:
+          type: string
+          nullable: true
+          description: Token contract address for ERC-20 assets; null for native assets.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+        decimals:
+          type: integer
+          description: Number of decimal places used by the token contract.
+          minimum: 0
+          maximum: 36
+          example: 6
+        isNative:
+          type: boolean
+          description: Indicates whether the asset is the network's native currency.
+          example: false
+        isStablecoin:
+          type: boolean
+          description: Indicates whether the asset is classified as a stablecoin by the application.
+          example: true
+        isEnabled:
+          type: boolean
+          description: Indicates whether the asset is currently enabled in the application.
+          example: true
+        logoUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Optional URL for the asset's display icon.
+          example: 'https://assets.example.com/tokens/usdc.svg'
+
+    AssetListResponse:
+      type: object
+      description: Collection of digital assets configured for the application.
+      example:
+        items:
+          - id: asset_base_usdc
+            networkId: base
+            chainId: 8453
+            name: USD Coin
+            symbol: USDC
+            tokenType: erc20
+            contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+            decimals: 6
+            isNative: false
+            isStablecoin: true
+            isEnabled: true
+            logoUrl: 'https://assets.example.com/tokens/usdc.svg'
+        total: 1
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          description: Digital assets matching the supplied filters.
+          items:
+            $ref: '#/components/schemas/Asset'
+        total:
+          type: integer
+          description: Number of asset records returned.
+          minimum: 0
+          example: 1
+
+    DecimalString:
+      type: string
+      description: |
+        Exact base-10 decimal value encoded as a string. Clients must not
+        convert financial quantities to binary floating-point values.
+      pattern: '^-?[0-9]+(\.[0-9]+)?$'
+      example: '125.500000'
+
+    PortfolioAsset:
+      type: object
+      description: Indexed balance and valuation for one asset held by a wallet.
+      example:
+        assetId: asset_base_usdc
+        symbol: USDC
+        name: USD Coin
+        contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+        decimals: 6
+        balance: '125.500000'
+        balanceRaw: '125500000'
+        priceUsd: '1.000000'
+        valueUsd: '125.500000'
+        lastSyncedAt: '2026-12-20T07:25:00Z'
+      required: [assetId, symbol, name, decimals, balance, balanceRaw, priceUsd, valueUsd, lastSyncedAt]
+      properties:
+        assetId:
+          type: string
+          description: Application identifier of the asset.
+          example: asset_base_usdc
+        symbol:
+          type: string
+          description: Asset ticker symbol for display.
+          example: USDC
+        name:
+          type: string
+          description: Full asset name for display.
+          example: USD Coin
+        contractAddress:
+          type: string
+          nullable: true
+          description: Token contract address, or null for a native asset.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+        decimals:
+          type: integer
+          description: Number of decimal places used by the asset.
+          minimum: 0
+          maximum: 36
+          example: 6
+        balance:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Human-readable token balance represented as an exact decimal string.
+        balanceRaw:
+          type: string
+          description: Raw integer token units represented as a base-10 string.
+          pattern: '^[0-9]+$'
+          example: '125500000'
+        priceUsd:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Indicative USD price per whole token, represented as a decimal string.
+        valueUsd:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Indicative USD value of the holding, represented as a decimal string.
+        lastSyncedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when this asset balance was last indexed.
+          example: '2026-12-20T07:25:00Z'
+
+    Portfolio:
+      type: object
+      description: Indexed portfolio snapshot for one wallet and blockchain network.
+      example:
+        walletId: wal_01JEXAMPLE8A4K2
+        address: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        networkId: base
+        totalValueUsd: '125.500000'
+        assets:
+          - assetId: asset_base_usdc
+            symbol: USDC
+            name: USD Coin
+            contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+            decimals: 6
+            balance: '125.500000'
+            balanceRaw: '125500000'
+            priceUsd: '1.000000'
+            valueUsd: '125.500000'
+            lastSyncedAt: '2026-12-20T07:25:00Z'
+        lastSyncedAt: '2026-12-20T07:25:00Z'
+      required: [walletId, address, networkId, totalValueUsd, assets, lastSyncedAt]
+      properties:
+        walletId:
+          type: string
+          description: Application identifier of the wallet represented by this snapshot.
+          example: wal_01JEXAMPLE8A4K2
+        address:
+          type: string
+          description: Public EVM address associated with the portfolio.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        networkId:
+          type: string
+          description: Application identifier of the blockchain network.
+          example: base
+        totalValueUsd:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Sum of indexed asset values, represented as an exact decimal string.
+        assets:
+          type: array
+          description: Indexed balances and valuations for supported assets in the wallet.
+          items:
+            $ref: '#/components/schemas/PortfolioAsset'
+        lastSyncedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the portfolio snapshot was last synchronized.
+          example: '2026-12-20T07:25:00Z'
+
+    TransactionType:
+      type: string
+      description: Classification of an indexed on-chain wallet activity.
+      enum: [send, receive, token_approval, contract_interaction]
+      example: receive
+
+    TransactionStatus:
+      type: string
+      description: Indexing and confirmation status of an on-chain transaction.
+      enum: [pending, confirmed, failed, dropped]
+      example: confirmed
+
+    Transaction:
+      type: object
+      description: Indexed on-chain transaction associated with a user's wallet.
+      example:
+        id: txn_01JEXAMPLE8A4K2
+        walletId: wal_01JEXAMPLE8A4K2
+        networkId: base
+        assetId: asset_base_usdc
+        type: receive
+        status: confirmed
+        amount: '25.000000'
+        amountRaw: '25000000'
+        assetSymbol: USDC
+        fromAddress: '0x1111111111111111111111111111111111111111'
+        toAddress: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        transactionHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        blockNumber: 25000000
+        confirmations: 120
+        occurredAt: '2026-12-20T06:30:00Z'
+        explorerUrl: 'https://basescan.org/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        failureReason: null
+      required: [id, walletId, networkId, assetId, type, status, amount, amountRaw, assetSymbol, transactionHash, occurredAt]
+      properties:
+        id:
+          type: string
+          description: Unique application identifier for the indexed transaction.
+          example: txn_01JEXAMPLE8A4K2
+        walletId:
+          type: string
+          description: Application identifier of the wallet associated with the transaction.
+          example: wal_01JEXAMPLE8A4K2
+        networkId:
+          type: string
+          description: Application identifier of the blockchain network where the transaction occurred.
+          example: base
+        assetId:
+          type: string
+          description: Application identifier of the transferred or interacted-with asset.
+          example: asset_base_usdc
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        amount:
+          allOf:
+            - $ref: '#/components/schemas/DecimalString'
+          description: Human-readable transaction amount represented as an exact decimal string.
+        amountRaw:
+          type: string
+          description: Raw integer token amount represented as a base-10 string.
+          pattern: '^[0-9]+$'
+          example: '25000000'
+        assetSymbol:
+          type: string
+          description: Asset ticker symbol for display.
+          example: USDC
+        fromAddress:
+          type: string
+          nullable: true
+          description: Public sender address, when available.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x1111111111111111111111111111111111111111'
+        toAddress:
+          type: string
+          nullable: true
+          description: Public recipient address, when available.
+          pattern: '^0x[a-fA-F0-9]{40}$'
+          example: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+        transactionHash:
+          type: string
+          description: Transaction hash assigned by the blockchain network.
+          pattern: '^0x[a-fA-F0-9]{64}$'
+          example: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        blockNumber:
+          type: integer
+          nullable: true
+          description: Block number containing the transaction, when mined.
+          minimum: 0
+          example: 25000000
+        confirmations:
+          type: integer
+          description: Number of blocks observed after the transaction's block.
+          minimum: 0
+          example: 120
+        occurredAt:
+          type: string
+          format: date-time
+          description: UTC timestamp associated with the transaction's block.
+          example: '2026-12-20T06:30:00Z'
+        explorerUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Optional direct link to the transaction in the network explorer.
+          example: 'https://basescan.org/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        failureReason:
+          type: string
+          nullable: true
+          description: Human-readable failure information when the transaction failed.
+          maxLength: 500
+          example: null
+
+    PageInfo:
+      type: object
+      description: Cursor pagination metadata for a transaction list response.
+      example:
+        nextCursor: null
+        hasMore: false
+      required: [hasMore]
+      properties:
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor to request the next page, or null when no next page exists.
+          example: null
+        hasMore:
+          type: boolean
+          description: Indicates whether another page of results is available.
+          example: false
+
+    TransactionListResponse:
+      type: object
+      description: Paginated collection of indexed wallet transactions.
+      example:
+        items:
+          - id: txn_01JEXAMPLE8A4K2
+            walletId: wal_01JEXAMPLE8A4K2
+            networkId: base
+            assetId: asset_base_usdc
+            type: receive
+            status: confirmed
+            amount: '25.000000'
+            amountRaw: '25000000'
+            assetSymbol: USDC
+            fromAddress: '0x1111111111111111111111111111111111111111'
+            toAddress: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e'
+            transactionHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            blockNumber: 25000000
+            confirmations: 120
+            occurredAt: '2026-12-20T06:30:00Z'
+            explorerUrl: 'https://basescan.org/tx/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            failureReason: null
+        page:
+          nextCursor: null
+          hasMore: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          description: Transactions in the current page.
+          items:
+            $ref: '#/components/schemas/Transaction'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+
+    ApiErrorDetail:
+      type: object
+      description: A single field-level validation or request error.
+      example:
+        field: walletId
+        issue: A valid wallet identifier is required.
+      required: [issue]
+      properties:
+        field:
+          type: string
+          description: Name of the request field associated with the error, when applicable.
+          example: walletId
+        issue:
+          type: string
+          description: Explanation of the validation or request issue.
+          example: A valid wallet identifier is required.
+
+    ApiErrorBody:
+      type: object
+      description: Structured error information returned by the API.
+      example:
+        code: VALIDATION_ERROR
+        message: One or more request fields are invalid.
+        requestId: req_01JEXAMPLE
+        details:
+          - field: walletId
+            issue: A valid wallet identifier is required.
+      required: [code, message, requestId, details]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          description: Human-readable summary of the error.
+          example: One or more request fields are invalid.
+        requestId:
+          type: string
+          description: Identifier that can be supplied to support when investigating the request.
+          example: req_01JEXAMPLE
+        details:
+          type: array
+          description: Optional field-level details. Empty when no field-level details apply.
+          items:
+            $ref: '#/components/schemas/ApiErrorDetail'
+
+    ApiError:
+      type: object
+      description: Standard API error response envelope.
+      example:
+        error:
+          code: VALIDATION_ERROR
+          message: One or more request fields are invalid.
+          requestId: req_01JEXAMPLE
+          details:
+            - field: walletId
+              issue: A valid wallet identifier is required.
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ApiErrorBody'
