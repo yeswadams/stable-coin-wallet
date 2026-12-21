@@ -99,7 +99,7 @@ fun SimpleSearchBar(
     }
 }
 
-@Preview(showBackground = true, heightDp = 420)
+@Preview(showBackground = true,)
 @Composable
 private fun SimpleSearchBarPreview() {
     FinteeTheme {
