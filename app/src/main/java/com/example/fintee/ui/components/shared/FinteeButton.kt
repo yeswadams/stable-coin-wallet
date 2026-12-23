@@ -1,4 +1,4 @@
-package com.example.fintee.ui.components
+package com.example.fintee.ui.components.shared
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +32,7 @@ enum class IconPosition {
 }
 @Composable
 fun FinteeButton(
-    text: String,
+    text: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     variant: FinteeButtonVariant = FinteeButtonVariant.Primary,
@@ -71,10 +71,13 @@ fun FinteeButton(
         }
 
 //        Center
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge
-        )
+        if(text != null) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
 
 //        Right Icon rendering:
         if(iconRes != null && iconPosition == IconPosition.Right) {

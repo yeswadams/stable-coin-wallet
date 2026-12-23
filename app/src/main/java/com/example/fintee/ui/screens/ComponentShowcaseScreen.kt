@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fintee.ui.components.AssetRow
 import com.example.fintee.ui.components.BalanceDisplay
-import com.example.fintee.ui.components.FinteeButton
+import com.example.fintee.ui.components.shared.FinteeButton
 import com.example.fintee.ui.components.FinteeCard
 import com.example.fintee.ui.components.TransactionItem
 

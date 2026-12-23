@@ -1,4 +1,4 @@
-package com.example.fintee.ui.components
+package com.example.fintee.ui.components.shared
 
 import androidx.compose.runtime.Composable
 import java.lang.reflect.Modifier
