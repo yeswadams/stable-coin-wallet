@@ -28,6 +28,7 @@ import com.example.fintee.ui.theme.FinteeScreenContainer
 import com.example.fintee.ui.theme.FinteeSpacing
 import com.example.fintee.ui.theme.FinteeTheme
 import com.example.fintee.ui.components.shared.ActionButton
+import com.example.fintee.ui.components.shared.FinteeButtonVariant
 
 // Plan:
 // 1. Place `Header`, `BalanceDisplay`, and action buttons directly inside `FinteeScreenContainer` without `FinteeCard` so the parent mint gradient shows through.
@@ -79,10 +80,12 @@ fun HomeScreen(
 
             BalanceDisplay(
                 amount = "2,450.00",
+                yieldEarnings = "87.32",
+                yieldPercentage = "12.3",
                 currency = "USDC"
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -99,11 +102,13 @@ fun HomeScreen(
                 FinteeButton(
                     iconRes = R.drawable.ic_arrow_top_right,
                     iconPosition = IconPosition.Left,
+                    variant = FinteeButtonVariant.Secondary,
                     text = "Send Crypto",
                     onClick = {},
                     modifier = Modifier.weight(1f)
                 )
             }
+            Spacer(modifier = Modifier.height(20.dp))
 
 //            Action Buttons:
             Row(
@@ -121,6 +126,7 @@ fun HomeScreen(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(20.dp))
 
         // 2. Your Assets Section
         Column(

@@ -27,8 +27,10 @@ private val LightColorScheme = lightColorScheme(
 
     outline = LightOutline,
 
+
     error = FinteeError,
     onError = Color.White
+
 )
 
 private val DarkColorScheme = darkColorScheme(
