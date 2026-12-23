@@ -51,7 +51,7 @@ fun BalanceDisplay(
         Row(
             modifier = Modifier
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -66,7 +66,7 @@ fun BalanceDisplay(
             Icon(
                 painter = painterResource(id = R.drawable.ic_green_circle),
                 contentDescription = "circle",
-                modifier = Modifier.size(8.dp),
+                modifier = Modifier.size(4.dp),
                 tint = Color.Gray
             )
             Text(

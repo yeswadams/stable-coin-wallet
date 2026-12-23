@@ -27,9 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fintee.R
 import com.example.fintee.ui.theme.FinteeTheme
+import kotlinx.coroutines.launch
 
 // Plan:
 // 1. Add `isActive` to `Account` so inactive accounts can be filtered out from the sheet.
@@ -148,7 +151,21 @@ fun AccountSelectorDropdown(
     modifier: Modifier = Modifier
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden
+    )
+    val coroutineScope = rememberCoroutineScope()
+
+    val dismissSheet: (onClosed: () -> Unit) -> Unit = { onClosed ->
+        coroutineScope.launch {
+            sheetState.hide()
+        }.invokeOnCompletion {
+            if(!sheetState.isVisible) {
+                showBottomSheet = false
+                onClosed()
+            }
+        }
+    }
 
     // Filter to ensure only active accounts are shown in the sheet
     val activeAccounts = remember(accounts) {
@@ -207,7 +224,7 @@ fun AccountSelectorDropdown(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { showBottomSheet = false },
+                        onClick = { dismissSheet {} },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -223,10 +240,7 @@ fun AccountSelectorDropdown(
                     )
 
                     IconButton(
-                        onClick = {
-                            showBottomSheet = false
-                            onSettingsClick()
-                        },
+                        onClick = {dismissSheet {onSettingsClick()}},
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(

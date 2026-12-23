@@ -39,6 +39,8 @@ fun ComponentShowcaseScreen(
             Column(modifier = Modifier.padding(20.dp)) {
                 BalanceDisplay(
                     amount = "2,450.00",
+                    yieldPercentage = "12.2",
+                    yieldEarnings = "21.22",
                     currency = "USDC"
                 )
 
