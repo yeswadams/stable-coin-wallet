@@ -129,13 +129,24 @@ fun AccountItem(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Text(
-                        text = address,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = address,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.MiddleEllipsis,
+                            softWrap = true
+
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_copy),
+                            contentDescription = "Copy address",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -276,6 +287,14 @@ private fun AccountItemPreview() {
                 accountName = "Account 1",
                 address = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
                 isActive = true,
+                onClick = {},
+                modifier = Modifier.fillMaxWidth()
+            )
+            AccountItem(
+                icon = painterResource(R.drawable.ic_account_circle),
+                accountName = "Account 2",
+                address = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+                isActive = false,
                 onClick = {},
                 modifier = Modifier.fillMaxWidth()
             )
